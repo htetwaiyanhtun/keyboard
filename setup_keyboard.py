@@ -81,13 +81,20 @@ def export_myanmar_asr():
         with open(prep_path, "r", encoding="utf-8") as f:
             prep = json.load(f)
 
-    sample_rate = int(prep.get("sampling_rate", prep.get("sample_rate", 16000)))
-    n_mels = int(prep.get("n_mels", prep.get("feature_size", len(mean))))
-    n_fft = int(prep.get("n_fft", 400))
-    win_length = int(prep.get("win_length", n_fft))
-    hop_length = int(prep.get("hop_length", 160))
-    fmin = float(prep.get("fmin", prep.get("f_min", 0.0)))
-    fmax = float(prep.get("fmax", prep.get("f_max", sample_rate / 2.0)))
+        def get_num(d, keys, default, cast):
+        for k in keys:
+            val = d.get(k)
+            if val is not None:
+                return cast(val)
+        return cast(default)
+
+    sample_rate = get_num(prep, ("sampling_rate", "sample_rate"), 16000, int)
+    n_mels = get_num(prep, ("n_mels", "feature_size"), len(mean), int)
+    n_fft = get_num(prep, ("n_fft",), 400, int)
+    win_length = get_num(prep, ("win_length",), n_fft, int)
+    hop_length = get_num(prep, ("hop_length",), 160, int)
+    fmin = get_num(prep, ("fmin", "f_min"), 0.0, float)
+    fmax = get_num(prep, ("fmax", "f_max"), sample_rate / 2.0, float)
 
     # Inspect transcribe.py for log10 / htk hints
     transcribe_src = ""

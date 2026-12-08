@@ -1,7 +1,6 @@
 import inspect
 import json
 import os
-import struct
 import sys
 import numpy as np
 
@@ -21,12 +20,13 @@ def export_myanmar_asr():
     import librosa
     from huggingface_hub import snapshot_download
 
+    orig_cwd = os.getcwd()
     hf_dir = os.path.abspath("hf_myanmar_asr")
     snapshot_download(repo_id="freococo/myanmar_asr", local_dir=hf_dir)
     if hf_dir not in sys.path:
         sys.path.insert(0, hf_dir)
 
-    assets_dir = os.path.join("app", "src", "main", "assets", "asr")
+    assets_dir = os.path.abspath(os.path.join("app", "src", "main", "assets", "asr"))
     os.makedirs(assets_dir, exist_ok=True)
 
     # 1. Load vocab.json
@@ -36,7 +36,6 @@ def export_myanmar_asr():
     if isinstance(raw_vocab, list):
         vocab_list = [str(x) for x in raw_vocab]
     elif isinstance(raw_vocab, dict):
-        # Detect whether token->id or id->token
         first_v = next(iter(raw_vocab.values()))
         if isinstance(first_v, int):
             max_id = max(raw_vocab.values())
@@ -62,41 +61,38 @@ def export_myanmar_asr():
     with open(os.path.join(hf_dir, "cmvn.json"), "r", encoding="utf-8") as f:
         cmvn = json.load(f)
 
-    mean = cmvn.get("mean") or cmvn.get("means") or [0.0] * 80
-    if "std" in cmvn:
-        std = cmvn["std"]
-    elif "inv_std" in cmvn:
-        std = [1.0 / max(float(v), 1e-8) for v in cmvn["inv_std"]]
-    elif "var" in cmvn:
-        std = [float(np.sqrt(max(float(v), 1e-8))) for v in cmvn["var"]]
+    raw_mean = cmvn.get("mean") if cmvn.get("mean") is not None else cmvn.get("means")
+    if raw_mean is None:
+        raw_mean = [0.0] * 80
+    mean = [float(x) for x in np.array(raw_mean, dtype=np.float32).flatten().tolist()]
+
+    if cmvn.get("std") is not None:
+        raw_std = np.array(cmvn["std"], dtype=np.float32).flatten().tolist()
+        std = [float(x) if abs(float(x)) > 1e-8 else 1.0 for x in raw_std]
+    elif cmvn.get("inv_std") is not None:
+        raw_inv = np.array(cmvn["inv_std"], dtype=np.float32).flatten().tolist()
+        std = [1.0 / max(abs(float(v)), 1e-8) for v in raw_inv]
+    elif cmvn.get("var") is not None:
+        raw_var = np.array(cmvn["var"], dtype=np.float32).flatten().tolist()
+        std = [float(np.sqrt(max(float(v), 1e-8))) for v in raw_var]
     else:
         std = [1.0] * len(mean)
-    mean = [float(x) for x in mean]
-    std = [float(x) if abs(float(x)) > 1e-8 else 1.0 for x in std]
 
-    # 3. Load preprocessor_config.json
+    # 3. Load preprocessor_config.json safely (handles null values)
     prep_path = os.path.join(hf_dir, "preprocessor_config.json")
     prep = {}
     if os.path.exists(prep_path):
         with open(prep_path, "r", encoding="utf-8") as f:
             prep = json.load(f)
 
-        def get_num(d, keys, default, cast):
-        for k in keys:
-            val = d.get(k)
-            if val is not None:
-                return cast(val)
-        return cast(default)
+    sample_rate = int(next((v for v in (prep.get("sampling_rate"), prep.get("sample_rate")) if v is not None), 16000))
+    n_mels = int(next((v for v in (prep.get("n_mels"), prep.get("feature_size")) if v is not None), len(mean)))
+    n_fft = int(next((v for v in (prep.get("n_fft"),) if v is not None), 400))
+    win_length = int(next((v for v in (prep.get("win_length"),) if v is not None), n_fft))
+    hop_length = int(next((v for v in (prep.get("hop_length"),) if v is not None), 160))
+    fmin = float(next((v for v in (prep.get("fmin"), prep.get("f_min")) if v is not None), 0.0))
+    fmax = float(next((v for v in (prep.get("fmax"), prep.get("f_max")) if v is not None), sample_rate / 2.0))
 
-    sample_rate = get_num(prep, ("sampling_rate", "sample_rate"), 16000, int)
-    n_mels = get_num(prep, ("n_mels", "feature_size"), len(mean), int)
-    n_fft = get_num(prep, ("n_fft",), 400, int)
-    win_length = get_num(prep, ("win_length",), n_fft, int)
-    hop_length = get_num(prep, ("hop_length",), 160, int)
-    fmin = get_num(prep, ("fmin", "f_min"), 0.0, float)
-    fmax = get_num(prep, ("fmax", "f_max"), sample_rate / 2.0, float)
-
-    # Inspect transcribe.py for log10 / htk hints
     transcribe_src = ""
     transcribe_path = os.path.join(hf_dir, "transcribe.py")
     if os.path.exists(transcribe_path):
@@ -106,7 +102,6 @@ def export_myanmar_asr():
     use_htk = "htk=True" in transcribe_src or "kaldi" in transcribe_src.lower()
     use_log10 = "log10" in transcribe_src
 
-    # Compute next power of 2 for fast Radix-2 FFT on Android
     fft_size = 1
     while fft_size < n_fft:
         fft_size *= 2
@@ -140,9 +135,13 @@ def export_myanmar_asr():
 
     # 4. Instantiate PyTorch model via transcribe.py
     print(">>> Loading PyTorch Conformer model...")
-    import transcribe
+    os.chdir(hf_dir)
+    try:
+        import transcribe
+        asr_obj = transcribe.BurmeseASR(device="cpu")
+    finally:
+        os.chdir(orig_cwd)
 
-    asr_obj = transcribe.BurmeseASR(device="cpu")
     pt_model = None
     for attr in ("model", "net", "asr_model"):
         cand = getattr(asr_obj, attr, None)
@@ -180,7 +179,6 @@ def export_myanmar_asr():
                     return found
         return None
 
-    # Locate CTC head module if encoder is exposed
     ctc_mod = None
     for name in ("ctc_head", "ctc_proj", "ctc_out", "ctc_linear", "ctc_fc", "ctc", "fc"):
         m = getattr(pt_model, name, None)
@@ -193,7 +191,6 @@ def export_myanmar_asr():
 
     mode_chosen = None
     with torch.no_grad():
-        # Strategy A: encoder + ctc head
         if hasattr(pt_model, "encoder") and ctc_mod is not None:
             for call_style in ("enc_len", "enc_only"):
                 try:
@@ -206,7 +203,6 @@ def export_myanmar_asr():
                 except Exception:
                     pass
 
-        # Strategy B: full model forward
         if mode_chosen is None:
             for call_style in ("full_len", "full_only"):
                 try:
@@ -251,18 +247,18 @@ def export_myanmar_asr():
     final_onnx = os.path.join(assets_dir, "myanmar_asr.onnx")
 
     print(">>> Exporting ONNX (opset 17)...")
-    torch.onnx.export(
-        wrapper,
-        (dummy_x,),
-        fp32_onnx,
+    export_kwargs = dict(
         input_names=["features"],
         output_names=["logits"],
         dynamic_axes={"features": {1: "time"}, "logits": {1: "out_time"}},
         opset_version=17,
         do_constant_folding=True,
     )
+    if "dynamo" in inspect.signature(torch.onnx.export).parameters:
+        export_kwargs["dynamo"] = False
 
-    # Quantize to INT8 and verify with ONNX Runtime; fallback to FP32 if needed
+    torch.onnx.export(wrapper, (dummy_x,), fp32_onnx, **export_kwargs)
+
     import onnxruntime as ort
     try:
         from onnxruntime.quantization import quantize_dynamic, QuantType
@@ -482,7 +478,6 @@ object KeyboardLayouts {
         )
     )
 
-    // Standard Myanmar Unicode Layout (Gboard / Bagan style)
     val myanmarRows = listOf(
         listOf(
             KeySpec("ဆ", "ဆ", "ဈ", "ဈ"),
@@ -565,9 +560,7 @@ package com.myanglish.board
 
 object MyanglishEngine {
 
-    // Core high-frequency Myanglish -> Myanmar dictionary (expandable)
     val myanglishDict: Map<String, List<String>> = linkedMapOf(
-        // Greetings & chat
         "mingalarpar" to listOf("မင်္ဂလာပါ"),
         "mingalarba" to listOf("မင်္ဂလာပါ"),
         "mglp" to listOf("မင်္ဂလာပါ"),
@@ -608,11 +601,9 @@ object MyanglishEngine {
         "ba" to listOf("ပါ", "ဘာ"),
         "bya" to listOf("ဗျ"),
         "byar" to listOf("ဗျာ"),
-        "shin" to listOf("ရှင်", "ရှင့်"),
+        "shin" to listOf("ရှင်", "ရှင်း", "ရှင့်"),
         "khinbya" to listOf("ခင်ဗျာ"),
         "khinbyar" to listOf("ခင်ဗျာ"),
-
-        // Pronouns
         "nga" to listOf("ငါ"),
         "ngar" to listOf("ငါ"),
         "min" to listOf("မင်း"),
@@ -631,8 +622,6 @@ object MyanglishEngine {
         "toe" to listOf("တို့", "တိုး"),
         "koy" to listOf("ကိုယ်"),
         "koykoy" to listOf("ကိုယ့်ကိုယ်"),
-
-        // Grammar particles & common verbs
         "ka" to listOf("က"),
         "k" to listOf("က"),
         "nae" to listOf("နဲ့", "နည်း"),
@@ -744,7 +733,6 @@ object MyanglishEngine {
         "yangon" to listOf("ရန်ကုန်"),
         "mandalay" to listOf("မန္တလေး"),
         "aung" to listOf("အောင်"),
-        "kyaw" to listOf("ကျော်"),
         "zin" to listOf("ဇင်"),
         "htet" to listOf("ထက်"),
         "wai" to listOf("ဝေ"),
@@ -795,17 +783,14 @@ object MyanglishEngine {
         "phwint" to listOf("ဖွင့်"),
         "pate" to listOf("ပိတ်"),
         "shote" to listOf("ရှုပ်"),
-        "shin" to listOf("ရှင်း", "ရှင်"),
         "kya" to listOf("ကြ", "ကျ"),
         "kyae" to listOf("ကျယ်"),
-        "kyar" to listOf("ကြာ"),
+        "kyar" to listOf("ကြာ", "ကြား"),
         "myin" to listOf("မြင်"),
-        "kyar" to listOf("ကြား", "ကြာ"),
         "nahtawng" to listOf("နားထောင်"),
         "nalar" to listOf("နားလည်")
     )
 
-    // Common English words for EN tap & swipe
     val englishWords: List<String> = listOf(
         "the", "be", "to", "of", "and", "a", "in", "that", "have", "i", "it", "for", "not", "on", "with",
         "he", "as", "you", "do", "at", "this", "but", "his", "by", "from", "they", "we", "say", "her", "she",
@@ -865,15 +850,12 @@ object MyanglishEngine {
 
         val results = LinkedHashSet<String>()
 
-        // 1. Exact dictionary match
         myanglishDict[q]?.let { results.addAll(it) }
 
-        // 2. Compound split (e.g. nay + kaung + lar)
         if (results.isEmpty() && q.length >= 4) {
             splitCompound(q)?.let { results.add(it) }
         }
 
-        // 3. Prefix dictionary matches
         myanglishDict.entries
             .asSequence()
             .filter { it.key.startsWith(q) && it.key != q }
@@ -881,13 +863,11 @@ object MyanglishEngine {
             .take(4)
             .forEach { entry -> results.addAll(entry.value) }
 
-        // 4. Rule-based phonetic conversion
         val phonetic = phoneticConvert(q)
         if (phonetic.isNotEmpty()) {
             results.add(phonetic)
         }
 
-        // 5. Fallback raw English text so user can always pick original word
         results.add(rawInput)
         return results.take(6)
     }
@@ -931,7 +911,6 @@ object MyanglishEngine {
         val sb = StringBuilder()
         var i = 0
         while (i < s.length) {
-            // Try onset consonant
             var onset = ""
             var onsetLen = 0
             for ((k, v) in onsetTable) {
@@ -946,7 +925,6 @@ object MyanglishEngine {
             }
             i += onsetLen
 
-            // Try vowel/rime
             var rime = ""
             var rimeLen = 0
             if (i < s.length) {
@@ -963,7 +941,6 @@ object MyanglishEngine {
             if (rime == "ာ" && onset == "အ") {
                 sb.append("အာ")
             } else if (rime == "ာ" && onsetLen > 0 && i == s.length && s.endsWith("a")) {
-                // Short 'a' at end often has inherent vowel (no ာ) unless doubled
                 sb.append(onset)
             } else {
                 sb.append(onset).append(rime)
@@ -1260,7 +1237,6 @@ class KeyboardView(context: Context) : View(context) {
             canvas.drawText(label, kb.rect.centerX(), textY, textPaint)
         }
 
-        // Draw swipe trail
         if (isSwipingWord && swipeTrail.size > 1) {
             trailPaint.color = Color.argb(190, 59, 130, 246)
             val path = Path()
@@ -1271,7 +1247,6 @@ class KeyboardView(context: Context) : View(context) {
             canvas.drawPath(path, trailPaint)
         }
 
-        // Draw key preview popup for normal taps
         val ak = activeKey
         if (ak != null && !isSwipingWord && !isSpaceGliding && ak.spec.code == 0) {
             popupPaint.color = if (darkMode) Color.parseColor("#3B82F6") else Color.parseColor("#2563EB")
@@ -1489,7 +1464,6 @@ class MyanmarAsrEngine(private val context: Context) {
         melFb = FloatArray(melBytes.size / 4)
         ByteBuffer.wrap(melBytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(melFb)
 
-        // Copy model once to cache dir so ONNX Runtime can mmap cleanly without double RAM
         val modelFile = File(context.cacheDir, "myanmar_asr.onnx")
         if (!modelFile.exists() || modelFile.length() == 0L) {
             context.assets.open("asr/myanmar_asr.onnx").use { input ->
@@ -1604,7 +1578,9 @@ class MyanmarAsrEngine(private val context: Context) {
                 }
                 val clamped = melEnergy.coerceAtLeast(1e-10f)
                 val logVal = if (useLog10) log10(clamped) else ln(clamped)
-                out[rowOffset + m] = (logVal - mean[m]) / std[m]
+                val mv = if (m < mean.size) mean[m] else 0f
+                val sv = if (m < std.size) std[m] else 1f
+                out[rowOffset + m] = (logVal - mv) / sv
             }
         }
         return out to numFrames
@@ -1801,8 +1777,6 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
         stopRecordingAndCancel()
     }
 
-    // ---------------- Toolbar & Suggestion Bar ----------------
-
     private fun refreshTopBar() {
         topBar.removeAllViews()
         val txtColor = if (darkMode) Color.parseColor("#F1F5F9") else Color.parseColor("#0F172A")
@@ -1838,7 +1812,6 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
             return
         }
 
-        // Idle Toolbar: Mode Pill | Clipboard | Emoji | Theme | Voice Mic
         fun addToolBtn(label: String, highlighted: Boolean = false, onClick: () -> Unit) {
             val btn = TextView(this).apply {
                 text = label
@@ -1905,8 +1878,6 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
         if (panel == ActivePanel.CLIPBOARD) refreshClipboardPanel()
         refreshTopBar()
     }
-
-    // ---------------- Sub Panels (Clipboard, Emoji, Voice) ----------------
 
     private fun buildClipboardPanel() {
         clipboardList = LinearLayout(this).apply {
@@ -1996,7 +1967,9 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
             setTextColor(Color.WHITE)
             background = roundedBg(Color.parseColor("#EF4444"), 24)
             setPadding(dp(24), dp(12), dp(24), dp(12))
-            setOnClickListener { stopAndTranscribe() }
+            setOnClickListener {
+                if (isRecording) stopAndTranscribe() else switchPanel(ActivePanel.KEYS)
+            }
         }
         voicePanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2006,8 +1979,6 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
             addView(voiceActionBtn)
         }
     }
-
-    // ---------------- Keyboard Events ----------------
 
     override fun onTextKey(text: String) {
         val ic = currentInputConnection ?: return
@@ -2151,8 +2122,6 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
         }
     }
 
-    // ---------------- Offline Myanmar Voice Typing ----------------
-
     private val pcmBuffer = ArrayList<Short>()
 
     @SuppressLint("MissingPermission")
@@ -2177,7 +2146,6 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
         synchronized(pcmBuffer) { pcmBuffer.clear() }
         isRecording = true
 
-        // Preload ONNX model in background while user speaks
         serviceScope.launch(Dispatchers.IO) {
             try {
                 asrEngine.ensureLoaded()
@@ -2205,7 +2173,6 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
                     if (read > 0) {
                         synchronized(pcmBuffer) {
                             for (i in 0 until read) pcmBuffer.add(chunk[i])
-                            // Cap at 20 seconds to keep RAM safe
                             if (pcmBuffer.size > sr * 20) isRecording = false
                         }
                     }
@@ -2247,7 +2214,6 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
                 }
                 switchPanel(ActivePanel.KEYS)
             }
-            // Unload ONNX model after 2 minutes of idle time to save RAM
             unloadHandler.postDelayed(unloadRunnable, 120_000L)
         }
     }
@@ -2363,4 +2329,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-  

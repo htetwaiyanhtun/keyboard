@@ -274,7 +274,7 @@ def export_myanmar_asr():
 
 
 # ==============================================================================
-# ANDROID PROJECT FILES (v2)
+# ANDROID PROJECT FILES (v2.1)
 # ==============================================================================
 
 FILES = {
@@ -325,8 +325,8 @@ android {
         applicationId = "com.myanglish.board"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "2.0"
+        versionCode = 3
+        versionName = "2.1"
     }
 
     buildTypes {
@@ -606,7 +606,6 @@ object KeyboardLayouts {
         )
     )
 
-    // Dedicated Number Pad for numeric/phone/OTP fields
     val numberPadRows = listOf(
         listOf(
             KeySpec("1", "1", "1", "1"),
@@ -682,14 +681,16 @@ object MyanglishEngine {
         userDict[k] = v
         try {
             val obj = JSONObject()
-            userDict.entries.takeLast(500).forEach { (key, value) -> obj.put(key, value) }
+            val recent = userDict.entries.toList().takeLast(500)
+            for (entry in recent) {
+                obj.put(entry.key, entry.value)
+            }
             context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
                 .edit().putString(KEY_USER_DICT, obj.toString()).apply()
         } catch (_: Exception) {
         }
     }
 
-    // Sentence/clause ending particles that naturally take a trailing space in Burmese
     private val clauseEndings = setOf(
         "တယ်", "ဘူး", "လား", "လဲ", "ပြီ", "မယ်", "ပါ", "ဗျ", "ဗျာ", "ရှင်",
         "တော့", "ပေမဲ့", "ဆိုတော့", "လို့", "နော်", "ကွာ", "ဟာ", "လေ", "ပေါ့", "ဦး"
@@ -700,9 +701,7 @@ object MyanglishEngine {
         return clauseEndings.any { t.endsWith(it) }
     }
 
-    // Expanded everyday Burmese Myanglish dictionary (multiple common spelling variants)
     val myanglishDict: Map<String, List<String>> = linkedMapOf(
-        // Greetings & polite phrases
         "mingalarpar" to listOf("မင်္ဂလာပါ"),
         "mingalarba" to listOf("မင်္ဂလာပါ"),
         "mglp" to listOf("မင်္ဂလာပါ"),
@@ -785,14 +784,12 @@ object MyanglishEngine {
         "kwar" to listOf("ကွာ"),
         "kwa" to listOf("ကွာ"),
         "lay" to listOf("လေး", "လေ"),
-        "poh" to listOf("ပေါ့"),
+        "poh" to listOf("ပေါ့", "ပို့"),
         "paw" to listOf("ပေါ့", "ပေါ်"),
         "har" to listOf("ဟာ"),
         "ha" to listOf("ဟာ"),
-
-        // Pronouns & People
         "nga" to listOf("ငါ"),
-        "ngar" to listOf("ငါ"),
+        "ngar" to listOf("ငါ", "ငါး"),
         "ngr" to listOf("ငါ"),
         "ngako" to listOf("ငါ့ကို"),
         "ngak" to listOf("ငါက"),
@@ -811,7 +808,7 @@ object MyanglishEngine {
         "kyunma" to listOf("ကျွန်မ"),
         "knm" to listOf("ကျွန်မ"),
         "ko" to listOf("ကို", "ကိုယ်"),
-        "koe" to listOf("ကို", "ကိုယ်"),
+        "koe" to listOf("ကို", "ကိုယ်", "ကိုး"),
         "koko" to listOf("ကိုကို"),
         "mama" to listOf("မမ"),
         "nyilay" to listOf("ညီလေး"),
@@ -828,12 +825,10 @@ object MyanglishEngine {
         "sayar" to listOf("ဆရာ"),
         "sayama" to listOf("ဆရာမ"),
         "doh" to listOf("တို့"),
-        "toe" to listOf("တို့", "တိုး"),
+        "toe" to listOf("တို့", "တိုး", "တို"),
         "koy" to listOf("ကိုယ်"),
         "koykoy" to listOf("ကိုယ့်ကိုယ်"),
         "koytine" to listOf("ကိုယ်တိုင်"),
-
-        // Grammar particles & connectors
         "ka" to listOf("က"),
         "k" to listOf("က"),
         "nae" to listOf("နဲ့", "နည်း"),
@@ -866,7 +861,7 @@ object MyanglishEngine {
         "lo" to listOf("လို့", "လို"),
         "loh" to listOf("လို့"),
         "loe" to listOf("လို့", "လို"),
-        "pyi" to listOf("ပြီး", "ပြီ"),
+        "pyi" to listOf("ပြီး", "ပြီ", "ပြည့်"),
         "pyee" to listOf("ပြီး", "ပြီ"),
         "pi" to listOf("ပြီး", "ပြီ"),
         "pee" to listOf("ပြီး", "ပြီ"),
@@ -875,7 +870,7 @@ object MyanglishEngine {
         "pyitaw" to listOf("ပြီးတော့"),
         "twy" to listOf("တွေ"),
         "tway" to listOf("တွေ"),
-        "twae" to listOf("တွေ", "တွဲ"),
+        "twae" to listOf("တွေ", "တွေ့", "တွဲ"),
         "twe" to listOf("တွေ"),
         "khae" to listOf("ခဲ့"),
         "ke" to listOf("ခဲ့"),
@@ -903,12 +898,12 @@ object MyanglishEngine {
         "chintl" to listOf("ချင်တယ်"),
         "thay" to listOf("သေး"),
         "thae" to listOf("သေး", "ထဲ"),
-        "htae" to listOf("ထဲ"),
+        "htae" to listOf("ထဲ", "ထည့်"),
         "hte" to listOf("ထဲ"),
         "htemha" to listOf("ထဲမှာ"),
         "apaw" to listOf("အပေါ်"),
         "auk" to listOf("အောက်"),
-        "shae" to listOf("ရှေ့"),
+        "shae" to listOf("ရှေ့", "ရှည်"),
         "nauk" to listOf("နောက်"),
         "naung" to listOf("နောက်"),
         "naut" to listOf("နောက်"),
@@ -959,8 +954,6 @@ object MyanglishEngine {
         "kyatl" to listOf("ကြာတယ်"),
         "kyaung" to listOf("ကြောင့်", "ကျောင်း", "ကြောင်"),
         "kyaunt" to listOf("ကြောင့်"),
-
-        // Common Verbs
         "shi" to listOf("ရှိ"),
         "shitl" to listOf("ရှိတယ်"),
         "shital" to listOf("ရှိတယ်"),
@@ -1020,10 +1013,7 @@ object MyanglishEngine {
         "yae" to listOf("ရဲ့", "ရဲ"),
         "ye" to listOf("ရဲ့"),
         "myin" to listOf("မြင်"),
-        "twae" to listOf("တွေ့", "တွေ"),
-        "twet" to listOf("တွက်", "အတွက်"),
         "shar" to listOf("ရှာ"),
-        "poh" to listOf("ပို့", "ပေါ့"),
         "poe" to listOf("ပို့", "ပို"),
         "yauk" to listOf("ရောက်"),
         "yaut" to listOf("ရောက်"),
@@ -1033,7 +1023,6 @@ object MyanglishEngine {
         "pate" to listOf("ပိတ်"),
         "paik" to listOf("ပိတ်"),
         "pyin" to listOf("ပြင်"),
-        "phat" to listOf("ဖတ်"),
         "phyat" to listOf("ဖျက်", "ဖြတ်"),
         "pyat" to listOf("ပြတ်", "ပျက်"),
         "pyet" to listOf("ပျက်"),
@@ -1046,7 +1035,6 @@ object MyanglishEngine {
         "san" to listOf("စမ်း", "ဆန်"),
         "yike" to listOf("ရိုက်"),
         "yaik" to listOf("ရိုက်"),
-        "htae" to listOf("ထည့်", "ထဲ"),
         "htat" to listOf("ထပ်"),
         "htaut" to listOf("ထောက်"),
         "swe" to listOf("ဆွဲ"),
@@ -1059,7 +1047,6 @@ object MyanglishEngine {
         "kunyi" to listOf("ကူညီ"),
         "tin" to listOf("တင်"),
         "cha" to listOf("ချ"),
-        "kya" to listOf("ကျ", "ကြ"),
         "tat" to listOf("တတ်", "တက်"),
         "sin" to listOf("ဆင်း", "စဉ်", "ဆင်"),
         "sinsar" to listOf("စဉ်းစား"),
@@ -1081,8 +1068,6 @@ object MyanglishEngine {
         "set" to listOf("ဆက်", "စက်"),
         "kyoe" to listOf("ကြိုး"),
         "kyoesar" to listOf("ကြိုးစား"),
-
-        // Adjectives & states
         "asinpyay" to listOf("အဆင်ပြေ"),
         "asinpye" to listOf("အဆင်ပြေ"),
         "aspy" to listOf("အဆင်ပြေ"),
@@ -1092,7 +1077,6 @@ object MyanglishEngine {
         "lha" to listOf("လှ"),
         "lhatl" to listOf("လှတယ်"),
         "ngal" to listOf("ငယ်"),
-        "thay" to listOf("သေး"),
         "thit" to listOf("သစ်"),
         "haung" to listOf("ဟောင်း"),
         "myan" to listOf("မြန်"),
@@ -1108,31 +1092,23 @@ object MyanglishEngine {
         "kyaut" to listOf("ကြောက်"),
         "pauk" to listOf("ပေါက်"),
         "kyae" to listOf("ကျယ်"),
-        "shae" to listOf("ရှည်", "ရှေ့"),
-        "toe" to listOf("တို", "တို့", "တိုး"),
         "pu" to listOf("ပူ"),
-        "aye" to listOf("အေး"),
         "pinpan" to listOf("ပင်ပန်း"),
         "maung" to listOf("မော", "မောင်"),
         "maw" to listOf("မော"),
         "sai" to listOf("ဆာ"),
         "byik" to listOf("ဗိုက်"),
         "baite" to listOf("ဗိုက်"),
-        "lote" to listOf("လုပ်"),
-        "lo" to listOf("လို", "လို့"),
         "lotl" to listOf("လိုတယ်"),
         "malobu" to listOf("မလိုဘူး"),
         "tu" to listOf("တူ"),
         "tutu" to listOf("တူတူ"),
         "matubu" to listOf("မတူဘူး"),
-        "pyi" to listOf("ပြီး", "ပြီ", "ပြည့်"),
         "sate" to listOf("စိတ်"),
         "satewin" to listOf("စိတ်ဝင်စား"),
         "satepu" to listOf("စိတ်ပူ"),
         "sateso" to listOf("စိတ်ဆိုး"),
         "satepyet" to listOf("စိတ်ပျက်"),
-
-        // Nouns, Time, Places & Everyday Objects
         "htamin" to listOf("ထမင်း"),
         "hin" to listOf("ဟင်း"),
         "mont" to listOf("မုန့်"),
@@ -1190,13 +1166,10 @@ object MyanglishEngine {
         "htun" to listOf("ထွန်း"),
         "tit" to listOf("တစ်"),
         "hnit" to listOf("နှစ်"),
-        "thone" to listOf("သုံး"),
         "layy" to listOf("လေး"),
-        "ngar" to listOf("ငါ", "ငါး"),
         "chauk" to listOf("ခြောက်"),
         "khunnit" to listOf("ခုနစ်"),
         "shit" to listOf("ရှစ်"),
-        "koe" to listOf("ကိုး", "ကို"),
         "tasae" to listOf("တစ်ဆယ်"),
         "tayar" to listOf("တစ်ရာ"),
         "tathaung" to listOf("တစ်ထောင်"),
@@ -1226,8 +1199,8 @@ object MyanglishEngine {
         "upload", "install", "build", "code", "file", "folder", "video", "photo", "image", "audio", "music",
         "coffee", "water", "food", "lunch", "dinner", "breakfast", "eat", "drink", "sleep", "tired", "busy",
         "free", "open", "close", "buy", "sell", "money", "change", "problem", "issue", "fixed", "working",
-        "please", "confirm", "address", "number", "email", "account", "password", "login", "search", "select",
-        "delete", "copy", "paste", "share", "save", "cancel", "submit", "confirm", "available", "discount",
+        "confirm", "address", "number", "email", "account", "password", "login", "search", "select",
+        "delete", "copy", "paste", "share", "save", "cancel", "submit", "available", "discount",
         "total", "amount", "receipt", "invoice", "warranty", "charger", "cable", "speaker", "earbuds", "case"
     )
 
@@ -1277,19 +1250,13 @@ object MyanglishEngine {
 
         val results = LinkedHashSet<String>()
 
-        // 1. User learned preference first
         userDict[q]?.let { results.add(it) }
-
-        // 2. Exact dictionary match
         myanglishDict[q]?.let { results.addAll(it) }
 
-        // 3. Hybrid Beam-Search Continuous Segmenter (works on long continuous strings!)
         if (q.length >= 3) {
-            val segmented = segmentContinuous(q)
-            results.addAll(segmented)
+            results.addAll(segmentContinuous(q))
         }
 
-        // 4. Prefix dictionary matches (useful while typing a word)
         if (q.length <= 10) {
             myanglishDict.entries
                 .asSequence()
@@ -1299,13 +1266,11 @@ object MyanglishEngine {
                 .forEach { entry -> results.addAll(entry.value.take(1)) }
         }
 
-        // 5. Fallback rule-based phonetic conversion
         val phonetic = phoneticConvert(q)
         if (phonetic.isNotEmpty()) {
             results.add(phonetic)
         }
 
-        // 6. Keep raw English text as final option
         results.add(rawInput)
         return results.take(6)
     }
@@ -2014,7 +1979,6 @@ class KeyboardView(context: Context) : View(context) {
             val textY = kb.rect.centerY() - (fm.ascent + fm.descent) / 2f + if (kb.spec.hint.isNotEmpty()) dp(3f) else 0f
             canvas.drawText(label, kb.rect.centerX(), textY, textPaint)
 
-            // Draw Gboard-style top-right hint sub-label
             if (kb.spec.hint.isNotEmpty() && !isShifted) {
                 hintPaint.color = subTxtColor
                 hintPaint.textSize = dp(9.5f)
@@ -2477,10 +2441,63 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
     private lateinit var popupOverlay: KeyPopupOverlayView
     private lateinit var clipboardPanel: ScrollView
     private lateinit var clipboardList: LinearLayout
-    private lateinit var emojiPanel: ScrollView
+    private lateinit var emojiPanel: LinearLayout
+    private lateinit var emojiTabsRow: LinearLayout
+    private lateinit var emojiRowsContainer: LinearLayout
+    private var activeEmojiCategory = 0
     private lateinit var voicePanel: LinearLayout
     private lateinit var voiceStatusText: TextView
     private lateinit var voiceActionBtn: Button
+
+    private val emojiCategories: List<Pair<String, List<String>>> = listOf(
+        "😀" to listOf(
+            "😀", "😃", "😄", "😁", "😆", "😅", "🤣", "😂",
+            "🙂", "🙃", "😉", "😊", "😇", "🥰", "😍", "🤩",
+            "😘", "😗", "😚", "😋", "😛", "😜", "🤪", "😝",
+            "🤑", "🤗", "🤭", "🤫", "🤔", "🤐", "🤨", "😐",
+            "😑", "😶", "😏", "😒", "🙄", "😬", "🤥", "😌",
+            "😔", "😪", "🤤", "😴", "😷", "🤒", "🤕", "🤢",
+            "🤮", "🤧", "🥵", "🥶", "🥴", "😵", "🤯", "🤠",
+            "🥳", "😎", "🤓", "🧐", "😕", "😟", "🙁", "😮",
+            "😯", "😲", "😳", "🥺", "😦", "😧", "😨", "😰",
+            "😥", "😢", "😭", "😱", "😖", "😣", "😞", "😓",
+            "😩", "😫", "🥱", "😤", "😡", "😠", "🤬", "😈",
+            "💀", "💩", "🤡", "👻", "👽", "🤖", "🫠", "🥹"
+        ),
+        "👍" to listOf(
+            "👍", "👎", "👌", "🤌", "🤏", "✌️", "🤞", "🤟",
+            "🤘", "🤙", "👈", "👉", "👆", "👇", "☝️", "✋",
+            "🤚", "🖐️", "🖖", "👋", "🫶", "👏", "🙌", "👐",
+            "🤲", "🤝", "🙏", "✍️", "💅", "💪", "🦾", "👀",
+            "👁️", "👅", "👄", "🧠", "🤦", "🤷", "🙋", "🙇"
+        ),
+        "❤️" to listOf(
+            "❤️", "🩷", "🧡", "💛", "💚", "💙", "🩵", "💜",
+            "🖤", "🩶", "🤍", "🤎", "💔", "❤️‍🔥", "❤️‍🩹", "❣️",
+            "💕", "💞", "💓", "💗", "💖", "💘", "💝", "💟",
+            "💋", "💯", "💢", "💥", "💫", "💦", "💨", "💤"
+        ),
+        "🍜" to listOf(
+            "🍚", "🍜", "🍲", "🍛", "🍣", "🍱", "🥟", "🍤",
+            "🍔", "🍟", "🍕", "🌭", "🥪", "🌮", "🌯", "🥗",
+            "🍗", "🍖", "🥩", "🍳", "🥐", "🍞", "🥨", "🧀",
+            "🍰", "🎂", "🧁", "🍩", "🍪", "🍫", "🍬", "🍦",
+            "☕", "🍵", "🧋", "🥤", "🧃", "🍺", "🍻", "🥂"
+        ),
+        "📱" to listOf(
+            "📱", "💻", "🖥️", "⌨️", "🖱️", "🎧", "🎤", "📷",
+            "📹", "🔋", "🔌", "💡", "🔦", "📦", "🛒", "🛍️",
+            "💰", "💵", "💳", "🧾", "📊", "📈", "📉", "📋",
+            "📌", "📎", "✏️", "📝", "📅", "⏰", "🔒", "🔑"
+        ),
+        "🔥" to listOf(
+            "🔥", "✨", "⭐", "🌟", "⚡", "☀️", "🌙", "🌈",
+            "☁️", "🌧️", "❄️", "🌸", "🌹", "🌻", "🍀", "🌴",
+            "🐶", "🐱", "🐼", "🦊", "🦁", "🦋", "🎉", "🎊",
+            "🎁", "🎈", "🏆", "🥇", "⚽", "🎮", "🎵", "🎶",
+            "🚗", "✈️", "🚀", "🏠", "✅", "❌", "⚠️", "🇲🇲"
+        )
+    )
 
     private val clipHistory = ArrayDeque<String>()
     private var clipboardManager: ClipboardManager? = null
@@ -2624,7 +2641,6 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         if (newSelStart != newSelEnd) {
-            // User selected text (e.g. Select All) -> drop pending composing/swipe tracking
             composing.clear()
             lastSuggestions = emptyList()
             lastSwipeLength = 0
@@ -2688,7 +2704,6 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
             scroll.addView(row)
             topBar.addView(scroll)
 
-            // Quick AI convert button right beside suggestions
             val aiBtn = TextView(this).apply {
                 text = if (aiBusy) "⏳" else "✨"
                 textSize = 15f
@@ -2732,6 +2747,8 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
             darkMode = !darkMode
             keyboardView.darkMode = darkMode
             applyThemeColors()
+            if (activePanel == ActivePanel.EMOJI) refreshEmojiPanel()
+            if (activePanel == ActivePanel.CLIPBOARD) refreshClipboardPanel()
             refreshTopBar()
         }
 
@@ -2757,6 +2774,7 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
         topBar.setBackgroundColor(barBg)
         clipboardPanel.setBackgroundColor(bg)
         emojiPanel.setBackgroundColor(bg)
+        emojiTabsRow.setBackgroundColor(barBg)
         voicePanel.setBackgroundColor(bg)
         voiceStatusText.setTextColor(if (darkMode) Color.WHITE else Color.parseColor("#0F172A"))
     }
@@ -2770,6 +2788,8 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
         if (panel == ActivePanel.CLIPBOARD) {
             captureCurrentClip()
             refreshClipboardPanel()
+        } else if (panel == ActivePanel.EMOJI) {
+            refreshEmojiPanel()
         }
         refreshTopBar()
     }
@@ -2792,7 +2812,6 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
         val txtColor = if (darkMode) Color.parseColor("#F1F5F9") else Color.parseColor("#0F172A")
         val cardBg = if (darkMode) Color.parseColor("#1E2430") else Color.WHITE
 
-        // Header with Clear All button
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -2879,30 +2898,97 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
     }
 
     private fun buildEmojiPanel() {
-        val emojis = listOf(
-            "😀", "😂", "🤣", "😊", "😍", "🥰", "😘", "😎", "🤩", "🥳",
-            "😅", "😢", "😭", "😤", "😡", "🤔", "🤗", "😴", "🤯", "🫠",
-            "👍", "👎", "👌", "✌️", "🙏", "👏", "🔥", "✨", "💯", "🎉",
-            "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍", "💔", "💖",
-            "☕", "🍜", "🍚", "📱", "💻", "🎧", "⚡", "🌟", "🌈", "🇲🇲"
-        )
-        val grid = GridLayout(this).apply {
-            columnCount = 8
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+        emojiTabsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(4), dp(6), dp(4))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40))
         }
-        emojis.forEach { emo ->
-            val tv = TextView(this).apply {
-                text = emo
-                textSize = 24f
-                gravity = Gravity.CENTER
-                setPadding(dp(6), dp(8), dp(6), dp(8))
-                setOnClickListener { currentInputConnection?.commitText(emo, 1) }
-            }
-            grid.addView(tv)
+
+        emojiRowsContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(6), dp(4), dp(6), dp(8))
         }
-        emojiPanel = ScrollView(this).apply {
+
+        val scroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            addView(emojiRowsContainer)
+        }
+
+        emojiPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(242))
-            addView(grid)
+            addView(emojiTabsRow)
+            addView(scroll)
+        }
+
+        refreshEmojiPanel()
+    }
+
+    private fun refreshEmojiPanel() {
+        emojiTabsRow.removeAllViews()
+        val accent = Color.parseColor("#3B82F6")
+        val txtColor = if (darkMode) Color.parseColor("#F1F5F9") else Color.parseColor("#0F172A")
+
+        emojiCategories.forEachIndexed { idx, (icon, _) ->
+            val tab = TextView(this).apply {
+                text = icon
+                textSize = 17f
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+                if (idx == activeEmojiCategory) {
+                    background = roundedBg(accent, 10)
+                }
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                setOnClickListener {
+                    activeEmojiCategory = idx
+                    refreshEmojiPanel()
+                }
+            }
+            emojiTabsRow.addView(tab)
+        }
+
+        // Quick backspace right on the emoji tab bar
+        val delTab = TextView(this).apply {
+            text = "⌫"
+            textSize = 17f
+            gravity = Gravity.CENTER
+            setTextColor(txtColor)
+            setPadding(dp(6), dp(4), dp(6), dp(4))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            setOnClickListener { onDeleteChar() }
+        }
+        emojiTabsRow.addView(delTab)
+
+        emojiRowsContainer.removeAllViews()
+        val list = emojiCategories[activeEmojiCategory.coerceIn(0, emojiCategories.lastIndex)].second
+        val cols = 8
+        list.chunked(cols).forEach { chunk ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            }
+            for (i in 0 until cols) {
+                val emo = chunk.getOrNull(i)
+                val tv = TextView(this).apply {
+                    text = emo.orEmpty()
+                    textSize = 23f
+                    gravity = Gravity.CENTER
+                    setPadding(dp(2), dp(7), dp(2), dp(7))
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    if (emo != null) {
+                        setOnClickListener {
+                            commitComposingTopIfMyan()
+                            currentInputConnection?.commitText(emo, 1)
+                        }
+                    }
+                }
+                row.addView(tv)
+            }
+            emojiRowsContainer.addView(row)
         }
     }
 
@@ -2942,12 +3028,12 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
 
         if (composing.isNotEmpty()) {
             targetText = composing.toString()
-            replaceCount = -1 // composing text
+            replaceCount = -1
         } else {
             val selected = ic.getSelectedText(0)?.toString()
             if (!selected.isNullOrBlank()) {
                 targetText = selected
-                replaceCount = 0 // replace selection via commitText
+                replaceCount = 0
             } else {
                 val before = ic.getTextBeforeCursor(200, 0)?.toString().orEmpty()
                 val lastLine = before.substringAfterLast('\n').trimStart()
@@ -3062,7 +3148,6 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
             ic.commitText(finalOut, 1)
             lastSwipeLength = finalOut.length
         } else if (lastSwipeLength > 0) {
-            // Replace the previously swiped phrase with the tapped alternative!
             ic.deleteSurroundingText(lastSwipeLength, 0)
             val suffix = when {
                 currentMode == KeyboardMode.EN -> " "
@@ -3118,7 +3203,6 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
                 lastSpaceTime = 0L
             }
         } else {
-            // Double-space -> automatic punctuation (။  or . )
             val before = ic.getTextBeforeCursor(2, 0)?.toString().orEmpty()
             if (now - lastSpaceTime < 380L && before.endsWith(" ") && !before.endsWith("။ ") && !before.endsWith(". ")) {
                 ic.deleteSurroundingText(1, 0)
@@ -3134,7 +3218,6 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
     }
 
     override fun onEnter() {
-        val ic = currentInputConnection ?: return
         lastSwipeLength = 0
         lastSpaceTime = 0L
         commitComposingTopIfMyan()
@@ -3146,7 +3229,6 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
         val ic = currentInputConnection ?: return
         lastSpaceTime = 0L
 
-        // 1. Delete composing text character-by-character
         if (composing.isNotEmpty()) {
             composing.deleteCharAt(composing.length - 1)
             if (composing.isEmpty()) {
@@ -3164,7 +3246,6 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
             return
         }
 
-        // 2. Properly delete selected text (fixes Select All + Delete!)
         val selected = ic.getSelectedText(0)
         if (!selected.isNullOrEmpty()) {
             ic.commitText("", 1)
@@ -3174,7 +3255,6 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
             return
         }
 
-        // 3. If user just swiped a phrase and hits Delete, remove the entire swiped phrase in 1 tap!
         if (lastSwipeLength > 0) {
             ic.deleteSurroundingText(lastSwipeLength, 0)
             lastSwipeLength = 0
@@ -3183,7 +3263,6 @@ class MyanglishImeService : InputMethodService(), KeyboardView.Listener {
             return
         }
 
-        // 4. Standard KEYCODE_DEL handles emoji clusters & fallback selection deletion across all apps
         sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
     }
 
@@ -3388,7 +3467,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val title = TextView(this).apply {
-            text = "MyanglishBoard v2"
+            text = "MyanglishBoard v2.1"
             textSize = 26f
             setTextColor(Color.parseColor("#3B82F6"))
         }
@@ -3430,7 +3509,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Optional Gemini AI Settings
         val aiHeader = TextView(this).apply {
             text = "✨ AI Myanglish & ပုဒ်ဖြတ် (Optional)"
             textSize = 16f
@@ -3505,7 +3583,7 @@ class MainActivity : AppCompatActivity() {
 
 
 def main():
-    print(">>> Generating MyanglishBoard v2 Android project...")
+    print(">>> Generating MyanglishBoard v2.1 Android project...")
     for path, content in FILES.items():
         write_file(path, content)
     export_myanmar_asr()
